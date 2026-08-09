@@ -57,6 +57,7 @@ export const aggregateSymptoms = (entries: any[]) => {
       maxSeverity,
       minSeverity,
       trend, // "improving", "worsening", "stable", "intermittent"
+      bodyRegions: Array.from(new Set(sortedEntries.map((e: any) => e.bodyRegion).filter(Boolean))),
       commonTriggers: Array.from(data.triggers),
       medications: Array.from(data.medications),
       currentStatus: sortedEntries[sortedEntries.length - 1].status,
@@ -131,7 +132,9 @@ export const calculateDaysDiff = (start: string, end: string) => {
 
 // Determine trend based on severity progression
 export const determineTrend = (entries: any[]) => {
-  if (entries.length < 2) return "stable";
+  // Fewer than 2 entries means there's no actual trend to observe yet —
+  // calling that "stable" would overstate what the data shows.
+  if (entries.length < 2) return "insufficient data";
 
   const firstHalf = entries.slice(0, Math.ceil(entries.length / 2));
   const secondHalf = entries.slice(Math.ceil(entries.length / 2));
@@ -242,83 +245,93 @@ export const generateConsultationReports = async (idToken: string, structuredDat
 
 // ============= STEP 4: PDF GENERATION =============
 
+// jsPDF's doc.text() has no markdown renderer — it just prints raw
+// characters. The LLM is told not to use markdown, but strip it here too
+// as a safety net in case it slips through anyway.
+const stripMarkdown = (text: string) =>
+  text
+    .replace(/\*\*(.*?)\*\*/g, "$1")
+    .replace(/\*(.*?)\*/g, "$1")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/^[-*]\s+/gm, "")
+    .replace(/`(.*?)`/g, "$1");
+
 export const generatePDF = async (structuredData: any, reportText: string) => {
   const { jsPDF } = await import("jspdf");
   const doc = new jsPDF();
-
   let yPos = 20;
 
-  // Header
-  doc.setFontSize(24);
-  doc.text("HEALTH CONSULTATION REPORT", 20, yPos);
-  yPos += 12;
+  doc.setFontSize(20);
+  doc.text("WELLNESS SUMMARY", 20, yPos);
+  doc.setFontSize(9);
+  doc.setTextColor(150);
+  doc.text("AI-Powered Health Data Summary", 20, yPos + 8);
+  yPos += 16;
 
-  // Patient Info
-  doc.setFontSize(11);
+  doc.setFontSize(10);
   doc.setTextColor(100);
-  doc.text(`Patient: ${structuredData.patientInfo.name}`, 20, yPos);
-  yPos += 6;
-  doc.text(`Age: ${structuredData.patientInfo.age} | Gender: ${structuredData.patientInfo.gender}`, 20, yPos);
-  yPos += 6;
+  doc.text(`Name: ${structuredData.patientInfo.name}`, 20, yPos);
+  yPos += 5;
+  doc.text(`Age: ${structuredData.patientInfo.age}`, 20, yPos);
+  yPos += 5;
   doc.text(
-    `Report Period: ${structuredData.dateRange.startDate} to ${structuredData.dateRange.endDate}`,
+    `Period: ${structuredData.dateRange.startDate} to ${structuredData.dateRange.endDate}`,
     20,
     yPos
   );
-  yPos += 6;
-  doc.text(`Generated: ${structuredData.patientInfo.reportDate}`, 20, yPos);
-  yPos += 12;
-
-  // Report Text
-  doc.setTextColor(0);
-  doc.setFontSize(10);
-  const reportLines = doc.splitTextToSize(reportText, 170);
-  doc.text(reportLines, 20, yPos);
-  yPos += reportLines.length * 5 + 10;
-
-  // Symptoms Summary Table
-  if (yPos > 200) {
-    doc.addPage();
-    yPos = 20;
-  }
-
-  doc.setFontSize(12);
-  doc.setTextColor(0);
-  doc.text("SYMPTOM TIMELINE SUMMARY", 20, yPos);
   yPos += 10;
 
+  // Quick Summary — deterministic, one line per symptom, for a fast read
+  doc.setTextColor(0);
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.text("QUICK SUMMARY", 20, yPos);
+  yPos += 6;
+
+  doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
   Object.entries(structuredData.symptomsTimeline).forEach(([symptom, data]: [string, any]) => {
     if (yPos > 270) {
       doc.addPage();
       yPos = 20;
     }
-
-    doc.setFont("helvetica", "bold");
-    doc.text(`${symptom.toUpperCase()}`, 20, yPos);
-    yPos += 5;
-
-    doc.setFont("helvetica", "normal");
-    doc.text(`Episodes: ${data.totalEpisodes} | Duration: ${data.totalDays} days`, 25, yPos);
-    yPos += 4;
+    const where = data.bodyRegions?.length ? ` (${data.bodyRegions.join(", ")})` : "";
     doc.text(
-      `Severity: ${data.minSeverity}/10 - ${data.maxSeverity}/10 (avg: ${data.averageSeverity})`,
-      25,
+      `• ${symptom}${where}: ${data.totalDays} days logged, avg severity ${data.averageSeverity}/10, ${data.trend}, currently ${data.currentStatus}`,
+      20,
       yPos
     );
-    yPos += 4;
-    doc.text(`Trend: ${data.trend} | Status: ${data.currentStatus}`, 25, yPos);
-    yPos += 6;
+    yPos += 5;
   });
+  yPos += 8;
 
-  // Footer
+  if (yPos > 250) {
+    doc.addPage();
+    yPos = 20;
+  }
+
+  doc.setFontSize(12);
+  doc.setFont("helvetica", "bold");
+  doc.text("DETAILS", 20, yPos);
+  yPos += 6;
+
+  doc.setFont("helvetica", "normal");
+  doc.setTextColor(0);
+  doc.setFontSize(11);
+  const lines = doc.splitTextToSize(stripMarkdown(reportText), 170);
+  doc.text(lines, 20, yPos);
+
   doc.setFontSize(8);
   doc.setTextColor(150);
   doc.text(
-    "This report is a summary of logged health entries. It is not a medical diagnosis.",
+    "This is a personal health summary, not medical advice.",
     20,
     doc.internal.pageSize.height - 10
   );
 
-  doc.save(`Health_Report_${structuredData.patientInfo.name}_${new Date().toISOString().split('T')[0]}.pdf`);
+  doc.save(
+    `Health_Summary_${structuredData.patientInfo.name}_${new Date()
+      .toISOString()
+      .split("T")[0]}.pdf`
+  );
 };

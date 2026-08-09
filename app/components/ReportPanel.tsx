@@ -75,7 +75,7 @@ export default function ReportPanel({
 
       {/* Date Range Picker for Reports */}
       <div className="bg-slate-700 rounded-lg p-4 mb-6">
-        <h3 className="text-white font-bold mb-4">📊 Generate Report</h3>
+        <h3 className="text-white font-bold mb-4">📊 AI Wellness Summary</h3>
         <div className="flex gap-3 mb-4">
           <div className="flex-1">
             <label className="text-slate-300 text-xs font-bold mb-2 block">
@@ -113,7 +113,7 @@ export default function ReportPanel({
               : "bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 shadow-lg"
           }`}
         >
-          {generatingReport ? "⏳ Generating Report..." : "📄 Generate PDF Report"}
+          {generatingReport ? "⏳ Creating Summary..." : "📄 Create Wellness Summary"}
         </button>
       </div>
 

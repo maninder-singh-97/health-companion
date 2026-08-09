@@ -12,6 +12,8 @@ interface IssuePanelProps {
   setSelectedIssueType: (v: "skin" | "bone" | "muscle" | "other" | null) => void;
   issueDescription: string;
   setIssueDescription: (v: string) => void;
+  severityLevel: number;
+  setSeverityLevel: (v: number) => void;
   handleSaveIssue: () => void;
   issues: Record<string, IssueEntry[]>;
   showHistory: string | null;
@@ -35,6 +37,8 @@ export default function IssuePanel({
   setSelectedIssueType,
   issueDescription,
   setIssueDescription,
+  severityLevel,
+  setSeverityLevel,
   handleSaveIssue,
   issues,
   showHistory,
@@ -96,6 +100,19 @@ export default function IssuePanel({
                   className="w-full p-3 rounded-lg bg-slate-600 text-white placeholder-slate-400 border border-slate-500 focus:border-blue-500 focus:outline-none resize-none mb-4"
                   rows={4}
                 />
+                <div className="mb-4">
+                  <label className="text-white text-sm font-bold mb-2 block">
+                    Severity: {severityLevel}/10
+                  </label>
+                  <input
+                    type="range"
+                    min="1"
+                    max="10"
+                    value={severityLevel}
+                    onChange={(e) => setSeverityLevel(parseInt(e.target.value))}
+                    className="w-full"
+                  />
+                </div>
                 <div className="flex gap-3">
                   <button
                     onClick={handleSaveIssue}
@@ -109,6 +126,7 @@ export default function IssuePanel({
                       setShowIssueForm(false);
                       setSelectedIssueType(null);
                       setIssueDescription("");
+                      setSeverityLevel(5);
                     }}
                     className="flex-1 px-4 py-2 bg-slate-600 hover:bg-slate-500 text-white font-bold rounded-lg transition-colors"
                   >

@@ -67,6 +67,7 @@ export default function PainJournal() {
     showPicker: false,
   });
   const [generatingReport, setGeneratingReport] = useState(false);
+  const [severityLevel, setSeverityLevel] = useState(5);
   const bodyParts: BodyPart[] = [
     { id: "head", name: "Head", color: "#ffc9a3", region: "Head & Neck" },
     { id: "neck", name: "Neck", color: "#ffc9a3", region: "Head & Neck" },
@@ -223,7 +224,7 @@ export default function PainJournal() {
         date: new Date().toISOString().split('T')[0], // YYYY-MM-DD
         bodyRegion: selectedPart,
         symptoms: [selectedIssueType], // array for future expansion
-        severity: 5, // default 5, can be enhanced with slider
+        severity: severityLevel,
         notes: issueDescription,
         triggers: [], // can be filled in future
         medications: [], // can be filled in future
@@ -234,6 +235,7 @@ export default function PainJournal() {
       setShowIssueForm(false);
       setSelectedIssueType(null);
       setIssueDescription("");
+      setSeverityLevel(5);
       await loadIssues(user.uid);
     } catch (err) {
       console.error("Failed to save issue:", err);
@@ -437,6 +439,15 @@ export default function PainJournal() {
         </button>
       </div>
 
+      {/* DISCLAIMER BANNER */}
+      <div className="w-full max-w-6xl bg-blue-900/40 border border-blue-500 rounded-lg p-4">
+        <p className="text-blue-200 text-sm">
+          ℹ️ <span className="font-bold">INFO:</span> This AI-powered summary is based on data YOU logged.
+          It's like a ChatGPT for your wellness data - organizing and summarizing what you tracked.
+          Not medical advice. Always consult healthcare providers for health concerns.
+        </p>
+      </div>
+
       {/* Main Navigation Tabs */}
       <div className="flex gap-4 mb-8">
         <button
@@ -482,6 +493,8 @@ export default function PainJournal() {
             setSelectedIssueType={setSelectedIssueType}
             issueDescription={issueDescription}
             setIssueDescription={setIssueDescription}
+            severityLevel={severityLevel}
+            setSeverityLevel={setSeverityLevel}
             handleSaveIssue={handleSaveIssue}
             issues={issues}
             showHistory={showHistory}
